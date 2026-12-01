@@ -18,12 +18,14 @@ const GATE_CAPS: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-function ensureWorldReadable(dirPath: string): void {
-  chmodSync(dirPath, 0o755);
+function ensureWorldReadable(dirPath: string, isMountRoot = false): void {
+  if (!isMountRoot) {
+    chmodSync(dirPath, 0o755);
+  }
   for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
     const full = join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      ensureWorldReadable(full);
+      ensureWorldReadable(full, false);
     } else if (statSync(full).isFile()) {
       chmodSync(full, 0o644);
     }
@@ -31,12 +33,12 @@ function ensureWorldReadable(dirPath: string): void {
 }
 
 function packageEntry(): void {
-  mkdirSync(OUTPUT_DIR, { recursive: true, mode: 0o755 });
+  mkdirSync(OUTPUT_DIR, { recursive: true });
   cpSync(join(ROOT, 'game'), join(OUTPUT_DIR, 'game'), { recursive: true });
 
   const shotsSrc = join(ROOT, 'screenshots');
   const shotsDst = join(OUTPUT_DIR, 'screenshots');
-  mkdirSync(shotsDst, { recursive: true, mode: 0o755 });
+  mkdirSync(shotsDst, { recursive: true });
   if (existsSync(shotsSrc)) {
     cpSync(shotsSrc, shotsDst, { recursive: true });
   }
@@ -44,7 +46,7 @@ function packageEntry(): void {
   try {
     const dossier = buildDossier(OUTPUT_DIR, GATE_CAPS);
     writeFileSync(join(OUTPUT_DIR, 'dossier.json'), dossier, { mode: 0o644 });
-    ensureWorldReadable(OUTPUT_DIR);
+    ensureWorldReadable(OUTPUT_DIR, true);
   } catch (err) {
     if (err instanceof DossierError) {
       console.error(`Saltroot dossier rejected: ${err.message}`);
